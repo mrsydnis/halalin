@@ -46,6 +46,7 @@ const UNDECRYPTABLE_FALLBACK =
 
 const roomKeyCache = new Map<string, CryptoKey>();
 const latestRoomVersionCache = new Map<string, number>();
+const roomHasMissingMembersCache = new Map<string, boolean>();
 const userKeyInitInFlight = new Map<
     number,
     Promise<{ ready: boolean; fingerprint?: string }>
@@ -398,6 +399,10 @@ export async function ensureRoomKey(
 
         if (bestVersion > 0) {
             latestRoomVersionCache.set(`${userId}:${roomId}`, bestVersion);
+            roomHasMissingMembersCache.set(
+                `${userId}:${roomId}`,
+                missingMembers.length > 0,
+            );
             return { ready: true, keyVersion: bestVersion, missingMembers };
         }
     }
@@ -483,6 +488,10 @@ export async function ensureRoomKey(
             nonExtractableAesKey,
         );
         latestRoomVersionCache.set(`${userId}:${roomId}`, nextVersion);
+        roomHasMissingMembersCache.set(
+            `${userId}:${roomId}`,
+            missingMembers.length > 0,
+        );
 
         return { ready: true, keyVersion: nextVersion, missingMembers };
     } catch {
@@ -504,18 +513,20 @@ export async function encryptMessage(
         throw new Error('Web Crypto API tidak tersedia di browser ini.');
     }
 
-    let keyVersion = latestRoomVersionCache.get(`${userId}:${roomId}`) ?? 0;
+    const roomCacheKey = `${userId}:${roomId}`;
+    let keyVersion = latestRoomVersionCache.get(roomCacheKey) ?? 0;
     let aesKey = keyVersion
         ? roomKeyCache.get(`${userId}:${roomId}:${keyVersion}`)
         : undefined;
 
-    if (!aesKey || !keyVersion) {
+    if (!aesKey || !keyVersion || roomHasMissingMembersCache.get(roomCacheKey)) {
         const ensured = await ensureRoomKey(roomId, userId);
-        if (!ensured.ready || !ensured.keyVersion) {
+        if (ensured.ready && ensured.keyVersion) {
+            keyVersion = ensured.keyVersion;
+            aesKey = roomKeyCache.get(`${userId}:${roomId}:${keyVersion}`);
+        } else if (!aesKey || !keyVersion) {
             throw new Error('Kunci enkripsi ruang obrolan belum tersedia.');
         }
-        keyVersion = ensured.keyVersion;
-        aesKey = roomKeyCache.get(`${userId}:${roomId}:${keyVersion}`);
     }
 
     if (!aesKey) {
@@ -567,12 +578,23 @@ export async function decryptMessage(
             const roomData = await fetchRoomKeys(roomId, userId);
             if (roomData) {
                 for (const row of roomData.myKeys) {
-                    await unwrapAndCacheRoomKey(
+                    const unwrapped = await unwrapAndCacheRoomKey(
                         roomId,
                         userId,
                         row,
                         userRecord.privateKey,
                     );
+                    if (unwrapped) {
+                        const currentLatest =
+                            latestRoomVersionCache.get(`${userId}:${roomId}`) ??
+                            0;
+                        if (row.key_version > currentLatest) {
+                            latestRoomVersionCache.set(
+                                `${userId}:${roomId}`,
+                                row.key_version,
+                            );
+                        }
+                    }
                 }
                 aesKey = roomKeyCache.get(cacheKey);
             }

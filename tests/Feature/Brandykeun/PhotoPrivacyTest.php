@@ -420,3 +420,32 @@ test('blocking user revokes grants and blocks streaming immediately', function (
         ->get(route('brandykeun.privacy.view', $photo))
         ->assertForbidden();
 });
+
+test('grant and upload redirect to privacy index even after fetching private photo stream', function () {
+    [$owner, , , $interest] = createActiveTaarufPair();
+
+    $this->actingAs($owner)
+        ->post(route('brandykeun.privacy.upload'), ['photo' => privacyPngUpload()])
+        ->assertRedirect(route('brandykeun.privacy.index'));
+
+    $photo = UserPhoto::where('user_id', $owner->id)->sole();
+
+    $this->actingAs($owner)
+        ->get(route('brandykeun.privacy.view', $photo))
+        ->assertOk();
+
+    $this->actingAs($owner)
+        ->post(route('brandykeun.privacy.grant'), [
+            'photo_id' => $photo->id,
+            'interest_id' => $interest->id,
+        ])
+        ->assertRedirect(route('brandykeun.privacy.index'));
+
+    $this->actingAs($owner)
+        ->get(route('brandykeun.privacy.view', $photo))
+        ->assertOk();
+
+    $this->actingAs($owner)
+        ->post(route('brandykeun.privacy.upload'), ['photo' => privacyPngUpload('foto-baru.png')])
+        ->assertRedirect(route('brandykeun.privacy.index'));
+});

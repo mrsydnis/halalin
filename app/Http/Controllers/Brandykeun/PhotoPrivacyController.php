@@ -170,7 +170,7 @@ class PhotoPrivacyController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Foto privat berhasil diunggah dan aman tersimpan.');
+        return to_route('brandykeun.privacy.index')->with('success', 'Foto privat berhasil diunggah dan aman tersimpan.');
     }
 
     public function destroy(Request $request, UserPhoto $photo): RedirectResponse
@@ -187,7 +187,7 @@ class PhotoPrivacyController extends Controller
             Storage::disk('local')->delete($photo->storage_path);
         }
 
-        return back()->with('success', 'Foto privat dan seluruh izin aksesnya telah dihapus.');
+        return to_route('brandykeun.privacy.index')->with('success', 'Foto privat dan seluruh izin aksesnya telah dihapus.');
     }
 
     public function grant(Request $request): RedirectResponse
@@ -202,14 +202,14 @@ class PhotoPrivacyController extends Controller
 
         $this->photoGrantService->requestGrant($request->user(), $photo, $interest);
 
-        return back()->with('success', 'Permintaan izin foto dikirim dan menunggu konfirmasi pendamping.');
+        return to_route('brandykeun.privacy.index')->with('success', 'Permintaan izin foto dikirim dan menunggu konfirmasi pendamping.');
     }
 
     public function confirm(Request $request, PhotoAccessGrant $grant): RedirectResponse
     {
         $this->photoGrantService->confirmAsPendamping($request->user(), $grant);
 
-        return back()->with('success', 'Izin akses foto telah dikonfirmasi tanpa membuka isi foto.');
+        return to_route('brandykeun.privacy.index')->with('success', 'Izin akses foto telah dikonfirmasi tanpa membuka isi foto.');
     }
 
     public function revoke(Request $request, PhotoAccessGrant $grant): RedirectResponse
@@ -218,7 +218,7 @@ class PhotoPrivacyController extends Controller
 
         $this->photoGrantService->revoke($grant, 'manual');
 
-        return back()->with('success', 'Izin akses foto telah dicabut.');
+        return to_route('brandykeun.privacy.index')->with('success', 'Izin akses foto telah dicabut.');
     }
 
     public function view(Request $request, UserPhoto $photo): StreamedResponse

@@ -232,7 +232,7 @@ class KycVerificationController extends Controller
 
         Inertia::flash('toast', ['type' => $toastType, 'message' => $message]);
 
-        return back()->with('status', $message);
+        return to_route('brandykeun.kyc.show')->with('status', $message);
     }
 
     public function document(KycVerification $kyc, string $type): StreamedResponse
